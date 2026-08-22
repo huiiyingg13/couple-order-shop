@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>💕 我们的情侣点单小铺</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Arial,"Microsoft YaHei",sans-serif;background:#fff7fb;color:#3b3038}.wrap{max-width:560px;margin:auto;min-height:100vh;background:#fff}.hero{padding:24px 20px;background:linear-gradient(135deg,#ffe4f1,#f1e5ff)}.hero h1{margin:0 0 8px;font-size:28px}.hero p{margin:0;color:#8b7180}.setup{padding:16px}.box{border:1px solid #f0dce7;border-radius:16px;padding:14px;margin-bottom:12px}input{width:100%;padding:13px;border:1px solid #ddd;border-radius:12px;margin:7px 0}button{font:inherit;border:0;border-radius:12px;padding:12px 16px;background:#d95d98;color:#fff;font-weight:700}.secondary{background:#f7e7f0;color:#a44976}.row{display:flex;gap:8px}.row>*{flex:1}.status{font-size:13px;color:#777;margin-top:8px}.tabs{display:flex;gap:8px;padding:12px}.tab{background:#f7f4f7;color:#765d6b}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px}.card{border:1px solid #eee;border-radius:18px;padding:14px}.emoji{font-size:36px}.card h3{margin:6px 0}.card p{color:#999;margin:6px 0 12px}.add{width:100%;background:#fff0f7;color:#a74776}.cart{position:sticky;bottom:0;background:#fff;padding:12px;display:flex;gap:10px;border-top:1px solid #eee}.cart .count{background:#fff5f9;color:#6d5662;flex:1}.orders{padding:12px}.order{border:1px solid #efdce6;border-radius:16px;padding:14px;margin-bottom:10px;background:#fffaff}.small{font-size:12px;color:#999}.hidden{display:none}
+</style></head>
+<body><div class="wrap">
+<div class="hero"><h1>💕 我们的情侣点单小铺</h1><p>输入名字和房间码，点单会实时送到对方这里 ✨</p></div>
+<div class="setup"><div class="box"><b>① 输入你的名字</b><input id="name" placeholder="例如：小莹"><div class="row"><button onclick="createRoom()">创建房间</button><button class="secondary" onclick="joinRoom()">加入房间</button></div><input id="room" placeholder="房间码，例如 ABC123"><div class="status" id="status">还没有连接房间</div></div></div>
+<div class="tabs"><button class="tab" onclick="showMenu()">🍜 点菜</button><button class="tab" onclick="showOrders()">💕 对方收到的点单</button></div>
+<div id="menu" class="grid"></div><div id="orders" class="orders hidden"><h2>📩 房间里的点单</h2><div id="orderList"></div></div>
+<div class="cart"><div class="count">🛒 已选 <b id="cartCount">0</b> 件　¥<b id="cartTotal">0</b></div><button onclick="sendOrder()">确认点单</button></div>
+</div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+const firebaseConfig={apiKey:"AIzaSyDvDXvSYjeYx5X_70HogjSJ3ZQj3JqJZZE",authDomain:"couple-order-shop.firebaseapp.com",databaseURL:"https://couple-order-shop-default-rtdb.firebaseio.com",projectId:"couple-order-shop",storageBucket:"couple-order-shop.firebasestorage.app",messagingSenderId:"140335572122",appId:"1:140335572122:web:a3baa87f78f0617435eb23"};
+firebase.initializeApp(firebaseConfig);const db=firebase.database();
+const foods=[["🍲","火锅","一起吃一顿热乎乎的火锅",39],["🍣","寿司","今晚吃点精致的",25],["🥩","烤肉","双人烤肉局",45],["🧋","奶茶","甜甜的一杯",12],["🍗","炸鸡","快乐加倍",22],["🍜","螺蛳粉","今天就要重口味",15],["🍕","披萨","一起分享一大块",30],["🍰","蛋糕","给今天加一点甜",18]];
+let cart=[],currentRoom="";
+document.getElementById("menu").innerHTML=foods.map((f,i)=>`<div class="card"><div class="emoji">${f[0]}</div><h3>${f[1]}</h3><p>${f[2]}</p><b>¥${f[3]}</b><button class="add" onclick="add(${i})">＋ 点一下</button></div>`).join("");
+function name(){return document.getElementById("name").value.trim()} function code(){return document.getElementById("room").value.trim().toUpperCase()}
+async function createRoom(){if(!name()){alert("先输入名字");return}currentRoom=Math.random().toString(36).slice(2,8).toUpperCase();document.getElementById("room").value=currentRoom;await db.ref("rooms/"+currentRoom+"/members").push({name:name(),time:Date.now()});save();listen();alert("房间码："+currentRoom+"\\n把这个房间码发给对方，对方输入名字后按“加入房间”。")}
+async function joinRoom(){if(!name()||!code()){alert("请输入名字和房间码");return}const s=await db.ref("rooms/"+code()).once("value");if(!s.exists()){alert("找不到房间，请检查房间码");return}currentRoom=code();await db.ref("rooms/"+currentRoom+"/members").push({name:name(),time:Date.now()});save();listen();alert("💕 已加入房间！")}
+function save(){localStorage.setItem("room",currentRoom);localStorage.setItem("name",name())}
+function listen(){document.getElementById("status").textContent="✅ 已连接："+currentRoom+"　你是："+name();db.ref("rooms/"+currentRoom+"/orders").on("value",s=>{let a=Object.values(s.val()||{}).sort((x,y)=>y.time-x.time);document.getElementById("orderList").innerHTML=a.length?a.map(o=>`<div class="order"><b>💕 ${esc(o.name)} 的点单</b><div class="small">${new Date(o.time).toLocaleString()}</div><p>${o.items.map(x=>esc(x.name)+" × "+x.qty).join("、")}</p><b>合计 ¥${o.total}</b></div>`).join(""):"<p>还没有收到点单。</p>"})}
+function add(i){let f=foods[i],x=cart.find(a=>a.name===f[1]);x?x.qty++:cart.push({name:f[1],price:f[3],qty:1});update()}
+function update(){document.getElementById("cartCount").textContent=cart.reduce((s,x)=>s+x.qty,0);document.getElementById("cartTotal").textContent=cart.reduce((s,x)=>s+x.price*x.qty,0)}
+async function sendOrder(){if(!currentRoom){alert("请先创建或加入房间");return}if(!cart.length){alert("先选择要点的东西");return}let total=cart.reduce((s,x)=>s+x.price*x.qty,0);await db.ref("rooms/"+currentRoom+"/orders").push({name:name(),items:cart,total:total,time:Date.now()});alert("💕 点单已发送，对方可以马上看到！");cart=[];update()}
+function showOrders(){document.getElementById("menu").classList.add("hidden");document.getElementById("orders").classList.remove("hidden")}
+function showMenu(){document.getElementById("orders").classList.add("hidden");document.getElementById("menu").classList.remove("hidden")}
+function esc(s){return String(s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]))}
+document.getElementById("name").value=localStorage.getItem("name")||"";document.getElementById("room").value=localStorage.getItem("room")||"";if(localStorage.getItem("room")){currentRoom=localStorage.getItem("room");listen()}
+</script></body></html>
